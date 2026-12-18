@@ -28,3 +28,9 @@ astrbot ALL=(ALL) NOPASSWD: ALL
 ```
 
 4. （可选）让 Sudo 管理员在私聊中发送 `/sudo bind_forward`，即可在群聊中使用 `/sudo forward <编号>` 推送审批通知。
+
+## 许可证
+
+本项目整体基于 [MIT License](./LICENSE) 开源。
+
+其中独立面板样式文件 `views/sudo_console/style.css` 复用了 **ZakoBakUI**（Copyright (c) 2026 ZCT Studio）的 WinUI 3 / Fluent 配色与组件样式，该文件保留原 [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/) 许可声明。

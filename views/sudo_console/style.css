@@ -1,4 +1,6 @@
-/* WinUI 3 / Fluent SaaS visual language aligned with ZakoBakUI palette:
+/* SPDX-License-Identifier: MPL-2.0
+   Portions of the WinUI 3 / Fluent design tokens and component styles are
+   adapted from ZakoBakUI (Copyright (c) 2026 ZCT Studio, licensed under MPL-2.0).
    Mica layers, 8px card radii, 32px controls, accent pill navigation, and quiet 1px borders. */
 
 :root {
