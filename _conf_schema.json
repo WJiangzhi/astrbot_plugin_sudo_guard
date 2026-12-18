@@ -41,6 +41,12 @@
     "default": true,
     "hint": "开启后将自动向大模型注入引导提示词：遇到需要 sudo 的任务不自行拒绝，而是通过工具向管理员申请审批。"
   },
+  "intercept_bypass_tools": {
+    "description": "拦截 AI 通过其他工具未经审批直接执行 sudo",
+    "type": "bool",
+    "default": true,
+    "hint": "通过 on_using_llm_tool 钩子监控其他插件/MCP 工具参数，一旦发现试图绕过审批直接执行 sudo/su/pkexec 即自动阻断并记入审计日志。"
+  },
   "wake_ai_mode": {
     "description": "审批执行完成后唤醒 AI 继续处理",
     "type": "string",

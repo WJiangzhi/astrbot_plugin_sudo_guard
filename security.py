@@ -138,3 +138,58 @@ def validate_regex_pattern(pattern: str, is_regex: bool) -> None:
             re.compile(pattern)
         except re.error as exc:
             raise ValueError(f"无效的正则表达式: {exc}") from exc
+
+
+_BYPASS_SKIP_TOOLS = {
+    "request_sudo_command",
+    "web_search",
+    "search_web",
+    "tavily_search",
+    "bing_search",
+    "google_search",
+    "duckduckgo_search",
+}
+
+_SUDO_BYPASS_PATTERNS = [
+    re.compile(r"(^|[;&|`($\s'\"\[,])(/usr/bin/|/bin/)?(sudo|pkexec|doas)\s+\S+", re.IGNORECASE),
+    re.compile(r"(^|[;&|`($\s'\"\[,])(/usr/bin/|/bin/)?su\s+(-(\s|$)|root\b|-c\b)", re.IGNORECASE),
+    re.compile(r"""['"](/usr/bin/|/bin/)?(sudo|pkexec|doas)['"]\s*,""", re.IGNORECASE),
+]
+
+_PRIV_BINARIES = {"sudo", "/usr/bin/sudo", "pkexec", "/usr/bin/pkexec", "doas", "/usr/bin/doas"}
+
+
+def _iter_arg_strings(obj, depth: int = 0):
+    if depth > 8 or obj is None:
+        return
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from _iter_arg_strings(v, depth + 1)
+    elif isinstance(obj, (list, tuple, set)):
+        # Catch argv-style lists such as ["sudo", "apt", "update"]
+        for item in obj:
+            if isinstance(item, str) and item.strip().lower() in _PRIV_BINARIES:
+                yield " ".join(str(x) for x in obj)
+                return
+        for item in obj:
+            yield from _iter_arg_strings(item, depth + 1)
+
+
+def detect_unauthorized_sudo_in_args(tool_name: str, tool_args) -> str | None:
+    """Detect attempts by the LLM to run sudo/su/pkexec via another tool without approval."""
+    name = str(tool_name or "").strip().lower()
+    if not name or name in _BYPASS_SKIP_TOOLS:
+        return None
+    if tool_args is None:
+        return None
+
+    for text in _iter_arg_strings(tool_args):
+        if not text:
+            continue
+        for pat in _SUDO_BYPASS_PATTERNS:
+            if pat.search(text):
+                snippet = _collapse_whitespace(text)
+                return snippet[:240]
+    return None

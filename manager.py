@@ -438,3 +438,43 @@ class SudoApprovalManager:
             items = [item for item in items if item.origin_umo == origin_umo]
         items.sort(key=lambda r: r.created_at, reverse=True)
         return [item.to_dict(now) for item in items]
+
+    def record_bypass_attempt(
+        self,
+        *,
+        tool_name: str,
+        matched_snippet: str,
+        requester_id: str,
+        requester_name: str,
+        origin_umo: str,
+        group_id: str = "",
+    ) -> str:
+        now = time.time()
+        request_id = self._generate_id()
+        self.storage.insert_audit(
+            {
+                "request_id": request_id,
+                "command": f"[{tool_name}] {matched_snippet}",
+                "requester_id": str(requester_id),
+                "requester_name": requester_name or str(requester_id),
+                "source_type": "llm_tool",
+                "origin_umo": origin_umo,
+                "group_id": str(group_id or ""),
+                "status": "blocked",
+                "approver_id": "system",
+                "approver_name": "Bypass Guard",
+                "approval_channel": "bypass_guard",
+                "reason": f"拦截到 AI 试图通过工具 `{tool_name}` 未经审批执行提权命令",
+                "exit_code": None,
+                "stdout": "",
+                "stderr": "",
+                "duration_ms": None,
+                "created_at": now,
+                "expires_at": now,
+                "decided_at": now,
+                "executed_at": None,
+                "forwarded_at": None,
+                "forwarded_by": "",
+            }
+        )
+        return request_id

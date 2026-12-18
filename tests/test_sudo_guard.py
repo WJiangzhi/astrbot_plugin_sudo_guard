@@ -14,7 +14,11 @@ if str(PKG_PARENT) not in sys.path:
 
 from astrbot_plugin_sudo_guard.executor import ExecutionResult, truncate_output
 from astrbot_plugin_sudo_guard.manager import SudoApprovalManager, SudoGuardError
-from astrbot_plugin_sudo_guard.security import match_blacklist, normalize_command
+from astrbot_plugin_sudo_guard.security import (
+    detect_unauthorized_sudo_in_args,
+    match_blacklist,
+    normalize_command,
+)
 from astrbot_plugin_sudo_guard.storage import SudoStorage
 
 
@@ -214,6 +218,50 @@ class SudoGuardTests(unittest.IsolatedAsyncioTestCase):
     def test_truncate_output(self):
         out = truncate_output("a" * 50, 20)
         self.assertIn("已截断 30 字符", out)
+
+    def test_bypass_guard_detection_and_audit(self):
+        # Should detect unauthorized sudo/su/pkexec in other tools
+        self.assertIsNotNone(
+            detect_unauthorized_sudo_in_args("bash", {"command": "sudo apt update"})
+        )
+        self.assertIsNotNone(
+            detect_unauthorized_sudo_in_args(
+                "python_exec", {"code": "subprocess.run(['sudo', 'id'])"}
+            )
+        )
+        self.assertIsNotNone(
+            detect_unauthorized_sudo_in_args(
+                "mcp_terminal", {"argv": ["/usr/bin/sudo", "systemctl", "restart", "nginx"]}
+            )
+        )
+        self.assertIsNotNone(
+            detect_unauthorized_sudo_in_args("shell", {"cmd": "su - root"})
+        )
+
+        # Should NOT false-positive on our own tool, web search, or non-sudo commands
+        self.assertIsNone(
+            detect_unauthorized_sudo_in_args("request_sudo_command", {"command": "sudo apt update"})
+        )
+        self.assertIsNone(
+            detect_unauthorized_sudo_in_args("web_search", {"query": "sudo apt update"})
+        )
+        self.assertIsNone(
+            detect_unauthorized_sudo_in_args("bash", {"command": "ls -la /tmp"})
+        )
+
+        # Recording bypass attempt writes a blocked audit log
+        req_id = self.manager.record_bypass_attempt(
+            tool_name="bash",
+            matched_snippet="sudo apt update",
+            requester_id="20001",
+            requester_name="Bob",
+            origin_umo="aiocqhttp:GroupMessage:888",
+            group_id="888",
+        )
+        audit = self.storage.get_audit(req_id)
+        self.assertEqual(audit["status"], "blocked")
+        self.assertEqual(audit["approval_channel"], "bypass_guard")
+        self.assertIn("[bash]", audit["command"])
 
 
 if __name__ == "__main__":

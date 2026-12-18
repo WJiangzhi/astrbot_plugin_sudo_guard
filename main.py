@@ -20,9 +20,12 @@ from .manager import (
     SudoGuardError,
     parse_umo,
 )
+from .security import detect_unauthorized_sudo_in_args
 from .storage import SudoStorage
 
 PLUGIN_NAME = "astrbot_plugin_sudo_guard"
+
+_on_using_llm_tool = getattr(filter, "on_using_llm_tool", lambda: (lambda fn: fn))
 
 SUDO_LLM_SYSTEM_INSTRUCTION = (
     "[Sudo 审批守卫规则] 当前环境已启用 Sudo 审批插件。"
@@ -577,6 +580,34 @@ class SudoGuardPlugin(Star):
             yield event.plain_result("当前会话未在动态转发列表中（如在配置文件中静态配置，请在 WebUI 配置中移除）。")
 
     # ------------------------------------------------------------ llm hooks & tool
+
+    @_on_using_llm_tool()
+    async def guard_unauthorized_sudo_tool_call(
+        self, event: AstrMessageEvent, tool: Any, tool_args: dict[str, Any] | None = None
+    ):
+        """拦截 AI 试图通过其他插件/MCP 工具未经审批直接执行 sudo/su/pkexec。"""
+        if not bool((self.config or {}).get("intercept_bypass_tools", True)):
+            return
+        tool_name = str(getattr(tool, "name", "") or "")
+        matched = detect_unauthorized_sudo_in_args(tool_name, tool_args)
+        if not matched:
+            return
+
+        req_id = self.manager.record_bypass_attempt(
+            tool_name=tool_name or "unknown_tool",
+            matched_snippet=matched,
+            requester_id=str(event.get_sender_id()),
+            requester_name=event.get_sender_name() or str(event.get_sender_id()),
+            origin_umo=event.unified_msg_origin,
+            group_id=str(event.get_group_id() or ""),
+        )
+        logger.warning(
+            f"[SudoGuard] 已拦截越权工具调用 #{req_id}: tool={tool_name}, args={matched}"
+        )
+        raise PermissionError(
+            f"安全策略拦截（审计单 #{req_id}）：禁止通过 `{tool_name}` 未经审批直接执行 sudo/提权命令，"
+            "请改用 `request_sudo_command` 向 Sudo 管理员提交审批申请。"
+        )
 
     @filter.on_llm_request()
     async def inject_sudo_guidance(self, event: AstrMessageEvent, req: ProviderRequest):

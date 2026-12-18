@@ -82,6 +82,7 @@ const CHANNEL_LABEL = {
   remote_chat: "跨会话转发",
   web_ui: "Web 面板",
   blacklist: "黑名单引擎",
+  bypass_guard: "越权拦截守卫",
 };
 
 function esc(str) {
