@@ -44,7 +44,8 @@ async def run_sudo_command(
 ) -> ExecutionResult:
     """Execute a Linux command via passwordless `sudo -n -- /bin/sh -c <command>`."""
     started = time.monotonic()
-    cwd = working_directory.strip() if working_directory else None
+    raw_cwd = working_directory.strip() if working_directory else ""
+    cwd = os.path.expanduser(os.path.expandvars(raw_cwd)) if raw_cwd else None
     if cwd and not os.path.isdir(cwd):
         return ExecutionResult(
             exit_code=-1,

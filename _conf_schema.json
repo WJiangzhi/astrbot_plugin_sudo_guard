@@ -57,6 +57,7 @@
   "working_directory": {
     "description": "命令执行默认工作目录（留空使用 AstrBot 当前目录）",
     "type": "string",
-    "default": ""
+    "default": "~",
+    "hint": "支持填写绝对路径（如 /home/user）或 ~ / $HOME（自动展开为当前运行用户的家目录）。"
   }
 }
