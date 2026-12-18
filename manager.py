@@ -142,18 +142,6 @@ class SudoApprovalManager:
                 return True
         return False
 
-    def get_web_sudo_admins(self) -> set[str]:
-        raw = self._cfg("web_sudo_admins", []) or []
-        return {str(item).strip() for item in raw if str(item).strip()}
-
-    def can_web_user_approve(self, username: str | None) -> bool:
-        allowed = self.get_web_sudo_admins()
-        if not allowed:
-            return True
-        if not username:
-            return False
-        return str(username).strip() in allowed
-
     def get_all_forward_targets(self) -> list[str]:
         seen: set[str] = set()
         targets: list[str] = []

@@ -1,4 +1,52 @@
-const bridge = window.AstrBotPluginView || window.AstrBotPluginPage;
+function getBridge() {
+  return window.AstrBotPluginView || window.AstrBotPluginPage || null;
+}
+
+function safeGetStorage(key) {
+  try {
+    return window.localStorage ? window.localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key, value) {
+  try {
+    if (window.localStorage) window.localStorage.setItem(key, value);
+  } catch {
+    // Sandboxed iframes without allow-same-origin cannot access localStorage
+  }
+}
+
+function unwrapPayload(res) {
+  if (res && typeof res === "object" && res.data && typeof res.data === "object") {
+    if (!("items" in res) && !("stats" in res) && !("item" in res) && !("request_id" in res)) {
+      return res.data;
+    }
+  }
+  return res;
+}
+
+function showBanner(msg) {
+  const banner = document.querySelector("#bridge-banner");
+  if (!banner) return;
+  if (!msg) {
+    banner.hidden = true;
+    banner.textContent = "";
+  } else {
+    banner.textContent = msg;
+    banner.hidden = false;
+  }
+}
+
+window.addEventListener("error", (e) => {
+  showBanner(`页面脚本错误：${e.message || e.error || "未知错误"}`);
+});
+
+window.addEventListener("unhandledrejection", (e) => {
+  const reason = e.reason;
+  showBanner(`异步请求异常：${(reason && reason.message) || reason || "未知错误"}`);
+});
 
 const state = {
   tab: "approval",
@@ -62,17 +110,21 @@ function toast(message, kind = "info") {
 }
 
 async function apiGet(endpoint, params) {
+  const bridge = getBridge();
   if (!bridge) throw new Error("未检测到 AstrBot 插件页面 Bridge，请在 AstrBot WebUI 中打开本界面。");
-  return bridge.apiGet(endpoint, params);
+  const raw = await bridge.apiGet(endpoint, params);
+  return unwrapPayload(raw);
 }
 
 async function apiPost(endpoint, body) {
+  const bridge = getBridge();
   if (!bridge) throw new Error("未检测到 AstrBot 插件页面 Bridge，请在 AstrBot WebUI 中打开本界面。");
-  return bridge.apiPost(endpoint, body);
+  const raw = await bridge.apiPost(endpoint, body);
+  return unwrapPayload(raw);
 }
 
 function initTheme() {
-  const saved = localStorage.getItem("sudo_guard_theme");
+  const saved = safeGetStorage("sudo_guard_theme");
   const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   const theme = saved || (prefersDark ? "dark" : "light");
   document.documentElement.setAttribute("data-theme", theme);
@@ -82,7 +134,7 @@ function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme") || "light";
   const next = cur === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem("sudo_guard_theme", next);
+  safeSetStorage("sudo_guard_theme", next);
 }
 
 function switchTab(tab) {
@@ -126,7 +178,7 @@ async function loadOverview() {
   const webUser = res.web_user || "Admin";
   $("#user-avatar").textContent = webUser.slice(0, 1).toUpperCase();
   $("#user-name").textContent = webUser;
-  $("#user-role").textContent = res.can_approve ? "具备 Web 审批权限" : "仅只读查看权限";
+  $("#user-role").textContent = "WebUI 控制台";
 }
 
 async function loadPending() {
@@ -582,28 +634,47 @@ function stopPolling() {
   }
 }
 
-async function init() {
-  initTheme();
-  bindEvents();
-
-  if (!bridge) {
-    const banner = $("#bridge-banner");
-    banner.textContent = "未检测到 AstrBot 插件页面 Bridge SDK，请将插件部署到 AstrBot 后从 WebUI 打开「Sudo 审批与审计」。";
-    banner.hidden = false;
-    return;
+async function waitForBridge(timeoutMs = 3000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const b = getBridge();
+    if (b) return b;
+    await new Promise((r) => setTimeout(r, 60));
   }
+  return getBridge();
+}
 
+async function init() {
   try {
-    if (typeof bridge.ready === "function") {
-      await bridge.ready();
+    initTheme();
+    bindEvents();
+
+    const bridge = await waitForBridge(3000);
+    if (!bridge) {
+      showBanner("未检测到 AstrBot 插件页面 Bridge SDK，请将插件部署到 AstrBot 后从 WebUI 打开「Sudo 审批与审计」。");
+      $("#pending-container").innerHTML = `<div class="empty">未连接到 AstrBot 插件宿主。</div>`;
+      return;
     }
+
+    if (typeof bridge.ready === "function") {
+      try {
+        await Promise.race([
+          bridge.ready(),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Bridge ready() 超时")), 6000)
+          ),
+        ]);
+      } catch (readyErr) {
+        showBanner(`Bridge 初始化提示：${readyErr.message || readyErr}（正在尝试直接拉取数据）`);
+      }
+    }
+
     await refreshAll();
     startPolling();
     state.tickTimer = setInterval(tickCountdowns, 1000);
   } catch (err) {
-    const banner = $("#bridge-banner");
-    banner.textContent = `初始化失败：${err.message || err}`;
-    banner.hidden = false;
+    showBanner(`初始化失败：${err.message || err}`);
+    $("#pending-container").innerHTML = `<div class="empty">加载失败：${esc(err.message || err)}</div>`;
   }
 }
 

@@ -662,7 +662,7 @@ class SudoGuardPlugin(Star):
                     (self.config or {}).get("exec_timeout_seconds", 30) or 30
                 ),
                 "web_user": web_user,
-                "can_approve": self.manager.can_web_user_approve(web_user),
+                "can_approve": True,
             }
         )
 
@@ -672,12 +672,6 @@ class SudoGuardPlugin(Star):
 
     async def api_approve(self):
         web_user = _get_web_username()
-        if not self.manager.can_web_user_approve(web_user):
-            return json_response(
-                {"status": "error", "message": f"当前 Web 用户 {web_user} 不在 web_sudo_admins 列表中"},
-                status=403,
-            )
-
         body = await _read_json_body()
         req_id = str(body.get("request_id", "")).strip()
         if not req_id:
@@ -711,12 +705,6 @@ class SudoGuardPlugin(Star):
 
     async def api_deny(self):
         web_user = _get_web_username()
-        if not self.manager.can_web_user_approve(web_user):
-            return json_response(
-                {"status": "error", "message": f"当前 Web 用户 {web_user} 不在 web_sudo_admins 列表中"},
-                status=403,
-            )
-
         body = await _read_json_body()
         req_id = str(body.get("request_id", "")).strip()
         reason = str(body.get("reason", "")).strip()
@@ -777,9 +765,6 @@ class SudoGuardPlugin(Star):
         return json_response({"status": "ok", "items": rules})
 
     async def api_blacklist_add(self):
-        web_user = _get_web_username()
-        if not self.manager.can_web_user_approve(web_user):
-            return json_response({"status": "error", "message": "权限不足"}, status=403)
         body = await _read_json_body()
         pattern = str(body.get("pattern", "")).strip()
         is_regex = bool(body.get("is_regex", False))
@@ -793,9 +778,6 @@ class SudoGuardPlugin(Star):
         return json_response({"status": "ok", "item": rule.to_dict()})
 
     async def api_blacklist_delete(self):
-        web_user = _get_web_username()
-        if not self.manager.can_web_user_approve(web_user):
-            return json_response({"status": "error", "message": "权限不足"}, status=403)
         body = await _read_json_body()
         try:
             rule_id = int(body.get("id"))
@@ -807,9 +789,6 @@ class SudoGuardPlugin(Star):
         return json_response({"status": "ok", "id": rule_id})
 
     async def api_blacklist_toggle(self):
-        web_user = _get_web_username()
-        if not self.manager.can_web_user_approve(web_user):
-            return json_response({"status": "error", "message": "权限不足"}, status=403)
         body = await _read_json_body()
         try:
             rule_id = int(body.get("id"))
@@ -822,9 +801,6 @@ class SudoGuardPlugin(Star):
         return json_response({"status": "ok", "id": rule_id, "enabled": enabled})
 
     async def api_blacklist_reset(self):
-        web_user = _get_web_username()
-        if not self.manager.can_web_user_approve(web_user):
-            return json_response({"status": "error", "message": "权限不足"}, status=403)
         restored = self.storage.restore_builtin_blacklist()
         return json_response({"status": "ok", "restored": restored})
 

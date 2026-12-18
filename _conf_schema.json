@@ -5,12 +5,6 @@
     "default": [],
     "hint": "格式如 aiocqhttp:FriendMessage:123456（可让管理员私聊机器人发送 /sudo whoami 获取）。同平台群聊中会自动按平台+用户身份校验，且 /sudo forward 默认转发到这些 UMO。"
   },
-  "web_sudo_admins": {
-    "description": "Web 面板 Sudo 管理员用户名列表（留空则允许已登录 AstrBot WebUI 的管理员操作）",
-    "type": "list",
-    "default": [],
-    "hint": "如需将独立界面的审批权限也与 AstrBot WebUI 管理员隔离，请在此填写允许审批的用户名。"
-  },
   "forward_targets": {
     "description": "额外转发目标会话 UMO 列表（可选，默认已自动包含 sudo_admins 中的全部 UMO）",
     "type": "list",

@@ -193,20 +193,17 @@ class SudoGuardTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(self.storage.get_audit(submit.request_id)["status"], "expired")
 
-    async def test_deny_and_web_admin_isolation(self):
-        self.assertTrue(self.manager.can_web_user_approve("ops_admin"))
-        self.assertFalse(self.manager.can_web_user_approve("astrbot_admin"))
-
+    async def test_deny_from_web_ui(self):
         submit = await self.manager.submit_request(
             raw_command="journalctl -n 20",
             requester_id="20002",
             requester_name="Carol",
-            origin_umo="qq:group:666",
+            origin_umo="aiocqhttp:GroupMessage:666",
         )
         await self.manager.deny_request(
             request_id=submit.request_id,
-            approver_id="web:ops_admin",
-            approver_name="ops_admin (Web)",
+            approver_id="web:admin",
+            approver_name="admin (Web)",
             approval_channel="web_ui",
             reason="日志包含敏感信息",
         )
