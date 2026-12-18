@@ -1,0 +1,62 @@
+{
+  "sudo_admins": {
+    "description": "Sudo 管理员 UMO 列表（独立于 AstrBot 管理员，填写管理员私聊会话的 UMO）",
+    "type": "list",
+    "default": [],
+    "hint": "格式如 aiocqhttp:FriendMessage:123456（可让管理员私聊机器人发送 /sudo whoami 获取）。同平台群聊中会自动按平台+用户身份校验，且 /sudo forward 默认转发到这些 UMO。"
+  },
+  "web_sudo_admins": {
+    "description": "Web 面板 Sudo 管理员用户名列表（留空则允许已登录 AstrBot WebUI 的管理员操作）",
+    "type": "list",
+    "default": [],
+    "hint": "如需将独立界面的审批权限也与 AstrBot WebUI 管理员隔离，请在此填写允许审批的用户名。"
+  },
+  "forward_targets": {
+    "description": "额外转发目标会话 UMO 列表（可选，默认已自动包含 sudo_admins 中的全部 UMO）",
+    "type": "list",
+    "default": [],
+    "hint": "如需在 /sudo forward 时额外通知运维群等其他会话，可在此补充 UMO 或使用 /sudo bind_forward。"
+  },
+  "approval_timeout_seconds": {
+    "description": "审批超时时间（秒）",
+    "type": "int",
+    "default": 60,
+    "hint": "超过该时间未审批的请求将自动过期失效，且每个审批单仅单次有效。"
+  },
+  "exec_timeout_seconds": {
+    "description": "命令执行超时时间（秒）",
+    "type": "int",
+    "default": 30,
+    "hint": "防止命令长时间卡死，超时后将强制终止进程组。"
+  },
+  "max_output_chars": {
+    "description": "聊天窗口返回输出的最大字符数",
+    "type": "int",
+    "default": 1800,
+    "hint": "超出部分在聊天消息中截断防刷屏，完整输出可在独立审计面板中查看。"
+  },
+  "allow_self_approve": {
+    "description": "允许 Sudo 管理员审批自己发起的请求",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后，Sudo 管理员在任意场景下都可以 /sudo approve 自己的请求；关闭则必须由另一位 Sudo 管理员审批。"
+  },
+  "enable_llm_tool": {
+    "description": "允许 AI 通过 LLM Tool 申请执行 sudo 命令",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后将自动向大模型注入引导提示词：遇到需要 sudo 的任务不自行拒绝，而是通过工具向管理员申请审批。"
+  },
+  "wake_ai_mode": {
+    "description": "审批执行完成后唤醒 AI 继续处理",
+    "type": "string",
+    "default": "all",
+    "options": ["all", "llm_tool_only", "off"],
+    "hint": "all: 所有审批执行完成后均把结果回传并唤醒 AI；llm_tool_only: 仅唤醒由 AI 发起的申请；off: 关闭唤醒。"
+  },
+  "working_directory": {
+    "description": "命令执行默认工作目录（留空使用 AstrBot 当前目录）",
+    "type": "string",
+    "default": ""
+  }
+}

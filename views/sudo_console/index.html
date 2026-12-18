@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Sudo 审批与审计 · AstrBot</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="nav" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5 4.5 5.5v5.8c0 4.9 3.2 9.2 7.5 10.2 4.3-1 7.5-5.3 7.5-10.2V5.5L12 2.5Z"/>
+            <path d="m9 10.5 2 2-2 2"/>
+            <path d="M13 14.5h2.5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Sudo Guard</span>
+          <span class="brand-sub">Privilege Console</span>
+        </div>
+      </div>
+
+      <div class="nav-group">工作台</div>
+      <button class="nav-item" data-tab="approval" aria-current="page" type="button">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 12.75 11.25 15 15 9.75"/>
+          <path d="M12 2.5 4.5 5.5v5.8c0 4.9 3.2 9.2 7.5 10.2 4.3-1 7.5-5.3 7.5-10.2V5.5L12 2.5Z"/>
+        </svg>
+        <span class="label">审批中心</span>
+        <span class="nav-pill" id="nav-pending-badge" hidden>0</span>
+      </button>
+
+      <button class="nav-item" data-tab="audit" type="button">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M8 13h8"/>
+          <path d="M8 17h5"/>
+        </svg>
+        <span class="label">审计日志</span>
+      </button>
+
+      <div class="nav-spacer"></div>
+
+      <div class="nav-meta">
+        <button class="btn ghost nav-action" id="btn-open-blacklist" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="m4.9 4.9 14.2 14.2"/>
+          </svg>
+          <span>黑名单规则管理</span>
+          <span class="badge muted" id="nav-blacklist-count">0</span>
+        </button>
+      </div>
+
+      <div class="nav-foot">
+        <div class="user-chip">
+          <div class="avatar" id="user-avatar">A</div>
+          <div class="user-meta">
+            <div class="user-name" id="user-name">加载中...</div>
+            <div class="user-role" id="user-role">校验权限中</div>
+          </div>
+        </div>
+        <button class="btn icon-only ghost" id="btn-theme" title="切换深浅色主题" type="button" aria-label="切换主题">
+          <svg class="icon" id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="titlebar">
+        <h1 id="page-title">审批中心</h1>
+        <span class="sub" id="page-subtitle">实时处理待审批的 Linux sudo 命令请求</span>
+        <div class="spacer"></div>
+        <label class="poll-toggle" title="每 3 秒自动刷新待审批队列">
+          <input type="checkbox" id="auto-refresh" checked />
+          <span>自动刷新</span>
+        </label>
+        <button class="btn" id="btn-refresh" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <path d="M21 3v6h-6"/>
+          </svg>
+          <span>刷新</span>
+        </button>
+      </header>
+
+      <main class="view">
+        <div class="view-inner">
+          <div class="banner err" id="bridge-banner" hidden></div>
+
+          <!-- KPI Strip -->
+          <section class="grid cols-4" aria-label="关键指标">
+            <div class="card stat">
+              <div class="stat-head">
+                <span class="stat-label">待审批队列</span>
+                <span class="stat-icon warn">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+              </div>
+              <div class="stat-value" id="kpi-pending">0</div>
+              <div class="stat-hint" id="kpi-timeout-hint">单次有效 · 超时自动失效</div>
+            </div>
+
+            <div class="card stat">
+              <div class="stat-head">
+                <span class="stat-label">已成功执行</span>
+                <span class="stat-icon ok">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+                </span>
+              </div>
+              <div class="stat-value" id="kpi-executed">0</div>
+              <div class="stat-hint" id="kpi-24h-hint">近 24 小时共 0 条记录</div>
+            </div>
+
+            <div class="card stat">
+              <div class="stat-head">
+                <span class="stat-label">拒绝 / 黑名单拦截</span>
+                <span class="stat-icon err">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+                </span>
+              </div>
+              <div class="stat-value" id="kpi-blocked">0</div>
+              <div class="stat-hint" id="kpi-blocked-hint">含超时过期与高危拦截</div>
+            </div>
+
+            <div class="card stat">
+              <div class="stat-head">
+                <span class="stat-label">安全配置状态</span>
+                <span class="stat-icon">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.5 4.5 5.5v5.8c0 4.9 3.2 9.2 7.5 10.2 4.3-1 7.5-5.3 7.5-10.2V5.5L12 2.5Z"/></svg>
+                </span>
+              </div>
+              <div class="stat-value small" id="kpi-admins">0 位管理员</div>
+              <div class="stat-hint" id="kpi-rules-hint">0 条黑名单规则生效中</div>
+            </div>
+          </section>
+
+          <!-- Tab 1: Approval Center -->
+          <section id="tab-approval" class="tab-panel">
+            <div class="card flush">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">待审批请求</h2>
+                  <div class="card-sub">支持当前对话 / 群聊转发 / AI Tool 触发的请求；审批通过后将立即以 NOPASSWD 执行并回传原会话</div>
+                </div>
+                <div class="card-actions">
+                  <button class="btn small" id="btn-blacklist-inline" type="button">管理黑名单</button>
+                </div>
+              </div>
+              <div class="card-body" id="pending-container">
+                <div class="empty">正在加载待审批队列...</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tab 2: Audit Log -->
+          <section id="tab-audit" class="tab-panel" hidden>
+            <div class="card flush">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">操作审计日志</h2>
+                  <div class="card-sub">记录每一次 sudo 申请、审批人、审批渠道、退出码与终端输出（点击行查看详情）</div>
+                </div>
+                <div class="card-actions toolbar">
+                  <div class="search">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input class="input" id="audit-search" type="search" placeholder="搜索编号、命令、申请人..." />
+                  </div>
+                  <select class="select filter-select" id="audit-status" aria-label="状态筛选">
+                    <option value="all">全部状态</option>
+                    <option value="executed">已执行</option>
+                    <option value="failed">执行失败</option>
+                    <option value="pending">待审批</option>
+                    <option value="denied">已拒绝</option>
+                    <option value="blocked">黑名单拦截</option>
+                    <option value="expired">已过期</option>
+                  </select>
+                  <select class="select filter-select" id="audit-source" aria-label="来源筛选">
+                    <option value="all">全部来源</option>
+                    <option value="command">手动指令</option>
+                    <option value="llm_tool">AI 工具</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>编号</th>
+                      <th>状态</th>
+                      <th>命令</th>
+                      <th>申请人 / 来源</th>
+                      <th>审批人 / 渠道</th>
+                      <th class="num">退出码 / 耗时</th>
+                      <th>时间</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-tbody">
+                    <tr><td colspan="7" class="empty">正在加载审计记录...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="table-foot">
+                <span class="card-sub" id="audit-summary">共 0 条记录</span>
+                <div class="pager">
+                  <button class="btn small" id="audit-prev" type="button" disabled>上一页</button>
+                  <span class="card-sub" id="audit-page-info">1 / 1</span>
+                  <button class="btn small" id="audit-next" type="button" disabled>下一页</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Overlay -->
+  <div id="overlay" class="overlay" hidden></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

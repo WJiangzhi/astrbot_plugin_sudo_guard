@@ -1,0 +1,13 @@
+name: astrbot_plugin_sudo_guard
+display_name: Sudo 审批守卫
+short_desc: 独立 sudo 管理员审批、群聊转发、可编辑黑名单与 WinUI3 审计审批面板
+desc: 为 AstrBot 提供受控的 Linux 免密 sudo 命令执行能力，支持用户 /sudo run 与 AI Tool 双触发、独立于 AstrBot 管理员的 sudo 管理员审批机制、群聊 /sudo forward 转发、可增删内置规则的高危命令黑名单，以及内置 WinUI 3 SaaS 风格的审批与审计独立 Web 界面。
+author: WJiangzhi
+version: "1.0.0"
+repo: ""
+category: utility
+views:
+  - name: sudo_console
+    target: plugin_page
+    title: Sudo 审批与审计
+    icon: views/sudo_console/icon.svg
